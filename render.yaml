@@ -1,0 +1,15 @@
+# Render Blueprint. Connect this GitHub repo and apply the Blueprint.
+# The service listens on PORT, which Render sets. Health checks GET /health.
+# Free web services spin down after 15 minutes without traffic.
+services:
+  - type: web
+    name: mcp-apps-posts
+    runtime: node
+    plan: free
+    rootDir: post-4-going-live
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
