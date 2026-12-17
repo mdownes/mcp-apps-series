@@ -31,8 +31,7 @@ test("the resource meta sets CSP domains and omits ui.domain until a public URL 
   assert.equal(local.ui.domain, undefined);
   assert.ok(local.ui.csp.connectDomains.includes("https://advancedfrontends.com"));
   assert.ok(local.ui.csp.connectDomains.includes("https://www.advancedfrontends.com"));
-  assert.ok(local.ui.csp.resourceDomains.includes("https://advancedfrontends.com"));
-  assert.ok(local.ui.csp.resourceDomains.includes("https://*.wp.com"));
+  assert.deepEqual(local.ui.csp.resourceDomains, ["https://advancedfrontends.com"]);
 
   const deployed = resourceUiMeta({ PUBLIC_URL: "https://example.com/mcp" });
   assert.equal(deployed.ui.domain, "c3d80a4ed901ee05b21755a88273b4a4.claudemcpcontent.com");

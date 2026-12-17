@@ -2,22 +2,24 @@
  * <recent-posts> — recent Advanced Frontends posts.
  *
  * The host pushes the tool result in. ontoolresult stores it and the
- * element re-renders. A title is a button. openLink asks the host to open
- * that URL, and it only runs when the host granted openLinks.
+ * element re-renders. The brand header and each title are buttons.
+ * openLink asks the host to open that URL, and it only runs when the host
+ * granted openLinks.
  *
  * The view does not follow the host theme or locale. Dates are the
  * calendar day from WordPress, written in English.
  */
 import { App } from "@modelcontextprotocol/ext-apps";
-import { isAllowedImageUrl, isSiteHttpsUrl } from "./site";
+import { isSiteHttpsUrl } from "./site";
 
-type Image = { url: string; alt: string };
+const HOME_URL = "https://advancedfrontends.com/";
+const LOGO_URL = "https://advancedfrontends.com/wp-content/themes/advancedfrontends/assets/img/brand/favicon.svg";
+
 type Post = {
   title: string;
   excerpt: string;
   date: string;
   link: string;
-  featuredImage: Image | null;
 };
 type Data = { posts: Post[]; cached: boolean; error?: string };
 
@@ -93,14 +95,24 @@ class RecentPosts extends HTMLElement {
           background: #fff;
           color: #18181b;
         }
-        .kicker {
+        .logo {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
           margin: 0;
-          font-size: 11px;
-          font-weight: 600;
-          letter-spacing: 0.04em;
-          text-transform: uppercase;
-          color: #52525b;
+          padding: 0;
+          border: 0;
+          background: none;
+          font: 700 22px "Space Grotesk", Inter, system-ui, sans-serif;
+          color: #0f172a;
+          text-decoration: none;
+          text-align: left;
+          cursor: pointer;
         }
+        .logo span { color: #0B57D0; }
+        .logo .wm { color: inherit; }
+        .logo img { width: 28px; height: 28px; border-radius: 6px; }
+        .logo:disabled { cursor: default; }
         ul { list-style: none; margin: 0.7rem 0 0; padding: 0; display: grid; gap: 0.55rem; }
         li {
           background: #f4f4f5;
@@ -109,7 +121,7 @@ class RecentPosts extends HTMLElement {
           padding: 0.55rem 0.7rem 0.65rem;
         }
         h2 { margin: 0; font-size: 15px; line-height: 1.3; }
-        button {
+        h2 button {
           padding: 0;
           border: 0;
           background: none;
@@ -119,18 +131,17 @@ class RecentPosts extends HTMLElement {
           text-align: left;
           cursor: pointer;
         }
-        button:disabled { cursor: default; }
-        /* Hidden for cleaner cards. Removing this rule shows them; the CSP already allows the hosts. */
-        img { display: none; }
+        h2 button:disabled { cursor: default; }
         time, .excerpt { display: block; margin: 0.25rem 0 0; color: #52525b; }
         .excerpt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .note { margin: 0.7rem 0 0; min-height: 1.2em; color: #52525b; }
       </style>
-      <p class="kicker">Advanced Frontends</p>
+      <header></header>
       <ul id="list"></ul>
       <p class="note" id="notice"></p>
     `;
     text(root, "#notice", this.notice);
+    root.querySelector("header")!.append(renderLogo(this.canOpen));
     const list = root.querySelector<HTMLUListElement>("#list")!;
     const posts = this.data?.posts ?? [];
     if (!this.data) {
@@ -146,15 +157,29 @@ class RecentPosts extends HTMLElement {
   }
 }
 
+function renderLogo(canOpen: boolean): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "logo";
+  button.dataset.url = HOME_URL;
+  button.disabled = !canOpen;
+  const img = document.createElement("img");
+  img.src = LOGO_URL;
+  img.alt = "";
+  img.width = 28;
+  img.height = 28;
+  const word = document.createElement("span");
+  word.className = "wm";
+  word.append("advanced");
+  const mark = document.createElement("span");
+  mark.textContent = "frontends";
+  word.append(mark);
+  button.append(img, word);
+  return button;
+}
+
 function renderPost(post: Post, canOpen: boolean): HTMLLIElement {
   const item = document.createElement("li");
-  const image = post.featuredImage;
-  if (image && isAllowedImageUrl(image.url)) {
-    const img = document.createElement("img");
-    img.src = image.url;
-    img.alt = image.alt || "";
-    item.append(img);
-  }
   const heading = document.createElement("h2");
   const button = document.createElement("button");
   button.type = "button";
