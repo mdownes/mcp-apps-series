@@ -1,12 +1,11 @@
 /**
  * Resource `_meta.ui` for the posts view.
  *
- * CSP field names are from the MCP Apps spec (2026-01-26) and the ext-apps SDK:
- *   csp.connectDomains  -> connect-src
- *   csp.resourceDomains -> img-src, script-src, style-src, font-src, media-src
- * They are set on the content item `resources/read` returns, not on registerAppResource's config.
+ * The view does not fetch, and it does not load an image, font, script, or
+ * stylesheet from another origin. There is no `csp` field. Adding empty
+ * domain lists would claim a policy the view does not need.
  *
- * Claude's `ui.domain` is also on that content item. The value is the first 32
+ * Claude's `ui.domain` is on the same content item. The value is the first 32
  * hex characters of SHA-256 over the exact connector URL, then `.claudemcpcontent.com`.
  * The hash covers scheme, path, and any trailing slash, so these differ:
  *   https://example.com/mcp
@@ -15,7 +14,6 @@
  * A local stdio connector has no URL, so the field is omitted unless PUBLIC_URL is set.
  */
 import { createHash } from "node:crypto";
-import { CONNECT_DOMAINS, RESOURCE_DOMAINS } from "./site";
 
 const CLAUDE_DOMAIN_SUFFIX = ".claudemcpcontent.com";
 
@@ -40,22 +38,15 @@ export function resolvePublicUrl(env: NodeJS.ProcessEnv = process.env): { url: s
 }
 
 export type ResourceUiMeta = {
-  csp: {
-    connectDomains: string[];
-    resourceDomains: string[];
-  };
   domain?: string;
 };
 
 export function resourceUiMeta(env: NodeJS.ProcessEnv = process.env): { ui: ResourceUiMeta; publicUrl?: string; source?: PublicUrlSource } {
   const resolved = resolvePublicUrl(env);
-  const ui: ResourceUiMeta = {
-    csp: {
-      connectDomains: [...CONNECT_DOMAINS],
-      resourceDomains: [...RESOURCE_DOMAINS],
-    },
+  if (!resolved) return { ui: {} };
+  return {
+    ui: { domain: claudeUiDomain(resolved.url) },
+    publicUrl: resolved.url,
+    source: resolved.source,
   };
-  if (!resolved) return { ui };
-  ui.domain = claudeUiDomain(resolved.url);
-  return { ui, publicUrl: resolved.url, source: resolved.source };
 }

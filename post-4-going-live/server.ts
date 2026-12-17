@@ -1,7 +1,7 @@
 /**
  * Posts MCP server. One tool, one ui:// resource.
- *   npm run dev          -> this server plus the shared test host
- *   npm start            -> HTTP only (what Render runs)
+ *   npm start            -> this server plus the shared test host
+ *   npm run start:server -> HTTP only (what Render runs)
  *   npm run start:stdio  -> stdio only (leave PUBLIC_URL unset)
  *
  * Streamable HTTP is stateless: a new server and transport per request,
@@ -24,17 +24,11 @@ const PORT = Number(process.env.PORT ?? 3001);
 const RESOURCE_URI = "ui://posts/view.html";
 const VIEW_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), "dist", "view.html");
 
-const imageSchema = z.object({
-  url: z.string(),
-  alt: z.string(),
-});
-
 const postSchema = z.object({
   title: z.string(),
   excerpt: z.string(),
   date: z.string(),
   link: z.string(),
-  featuredImage: imageSchema.nullable(),
 });
 
 function summary(payload: PostsPayload): string {
@@ -72,7 +66,7 @@ export function createServer() {
     "recent_posts",
     {
       title: "Recent posts",
-      description: "Lists recent posts from advancedfrontends.com: title, excerpt, date, link, and featured image. The view renders them.",
+      description: "Lists recent posts from advancedfrontends.com: title, excerpt, date, and link. The view renders them.",
       inputSchema: z.object({
         limit: z.number().int().min(1).max(10).optional()
           .describe("How many recent posts to return, from 1 to 10. Defaults to 5."),
@@ -94,7 +88,8 @@ export function createServer() {
     { mimeType: RESOURCE_MIME_TYPE },
     async () => {
       const html = await fs.readFile(VIEW_PATH, "utf-8");
-      // csp and domain belong on the content item, not in the config above.
+      // domain belongs on the content item, not in the config above.
+      // No csp: the view loads nothing from another origin.
       const { ui } = resourceUiMeta();
       return {
         contents: [{

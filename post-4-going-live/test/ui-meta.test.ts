@@ -26,15 +26,14 @@ test("PUBLIC_URL is hashed verbatim, and Render's origin gains /mcp", () => {
   assert.equal(resolvePublicUrl({}), undefined);
 });
 
-test("the resource meta sets CSP domains and omits ui.domain until a public URL exists", () => {
+test("the resource meta has no CSP and omits ui.domain until a public URL exists", () => {
   const local = resourceUiMeta({});
   assert.equal(local.ui.domain, undefined);
-  assert.ok(local.ui.csp.connectDomains.includes("https://advancedfrontends.com"));
-  assert.ok(local.ui.csp.connectDomains.includes("https://www.advancedfrontends.com"));
-  assert.ok(local.ui.csp.resourceDomains.includes("https://advancedfrontends.com"));
-  assert.ok(local.ui.csp.resourceDomains.includes("https://*.wp.com"));
+  assert.equal("csp" in local.ui, false);
+  assert.deepEqual(local.ui, {});
 
   const deployed = resourceUiMeta({ PUBLIC_URL: "https://example.com/mcp" });
   assert.equal(deployed.ui.domain, "c3d80a4ed901ee05b21755a88273b4a4.claudemcpcontent.com");
+  assert.equal("csp" in deployed.ui, false);
   assert.equal(deployed.publicUrl, "https://example.com/mcp");
 });

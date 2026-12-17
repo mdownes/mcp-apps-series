@@ -10,10 +10,9 @@
     "postinstall": "node scripts/install-host.mjs",
     "build": "vite build",
     "build:host": "cd ../host && npm run build",
-    "start": "tsx server.ts",
     "start:server": "tsx server.ts",
     "start:host": "cd ../host && npm start",
-    "dev": "npm run build && npm run build:host && concurrently -k -n server,host -c blue,green \"npm run start:server\" \"npm run start:host\"",
+    "start": "npm run build && npm run build:host && concurrently -k -n server,host -c blue,green \"npm run start:server\" \"npm run start:host\"",
     "start:stdio": "tsx server.ts --stdio",
     "test": "npm run build && tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
