@@ -12,12 +12,6 @@ const story = {
   link: "https://advancedfrontends.com/storybook-web-components/",
   title: { rendered: "Storybook" },
   excerpt: { rendered: "<p>Components.</p>" },
-  _embedded: {
-    "wp:featuredmedia": [{
-      source_url: "https://advancedfrontends.com/wp-content/uploads/og.png",
-      alt_text: "",
-    }],
-  },
 };
 
 test("health, CORS, the tool, and the resource meta", async () => {
@@ -73,12 +67,19 @@ test("health, CORS, the tool, and the resource meta", async () => {
     assert.match(content.text ?? "", /<recent-posts/);
     assert.equal(content._meta?.ui?.domain, "c3d80a4ed901ee05b21755a88273b4a4.claudemcpcontent.com");
     assert.ok(content._meta?.ui?.csp?.connectDomains?.includes("https://advancedfrontends.com"));
-    assert.ok(content._meta?.ui?.csp?.resourceDomains?.includes("https://*.wp.com"));
+    assert.deepEqual(content._meta?.ui?.csp?.resourceDomains, ["https://advancedfrontends.com"]);
+
+    const listed = tools.find((tool) => tool.name === "recent_posts");
+    assert.match(listed?.description ?? "", /title, excerpt, date, and link/);
+    assert.match(listed?.description ?? "", /Advanced Frontends logo/);
 
     const result = await client.callTool({ name: "recent_posts", arguments: { limit: 1 } });
-    const data = result.structuredContent as { posts: Array<{ title: string; featuredImage: { url: string } | null }> };
+    const data = result.structuredContent as { posts: Array<{ title: string; excerpt: string }> };
     assert.equal(data.posts[0]?.title, "Storybook");
-    assert.equal(data.posts[0]?.featuredImage?.url, "https://advancedfrontends.com/wp-content/uploads/og.png");
+    assert.equal(data.posts[0]?.excerpt, "Components.");
+    assert.equal(data.posts[0] && "featuredImage" in data.posts[0], false);
+    const text = (result.content as Array<{ type?: string; text?: string }> | undefined)?.find((item) => item.type === "text")?.text ?? "";
+    assert.doesNotMatch(text, /featured|wp\.com|\.png/);
     await client.close();
   } finally {
     if (previous === undefined) delete process.env.PUBLIC_URL;
