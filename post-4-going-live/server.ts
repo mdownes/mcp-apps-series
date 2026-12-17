@@ -1,7 +1,7 @@
 /**
  * Posts MCP server. One tool, one ui:// resource.
- *   npm run dev          -> this server plus the shared test host
- *   npm start            -> HTTP only (what Render runs)
+ *   npm start            -> this server plus the shared test host
+ *   npm run start:server -> HTTP only (what Render runs)
  *   npm run start:stdio  -> stdio only (leave PUBLIC_URL unset)
  *
  * Streamable HTTP is stateless: a new server and transport per request,

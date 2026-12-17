@@ -40,10 +40,13 @@ if (logEnabled && trafficEl) trafficEl.hidden = false;
 let client: Client | undefined;
 let tools: Tool[] = [];
 let bridge: AppBridge | undefined;
+// Latest content height from ui/notifications/size-changed. Full container
+// mode copies it onto the iframe. Narrow and short keep a fixed height.
+let viewHeight: number | undefined;
 
 document.querySelector("#connect")!.addEventListener("click", () => connect().catch(showError));
 document.querySelector("#call")!.addEventListener("click", () => callSelected().catch(showError));
-// Post 4. Posts 1–3 never read the notification these send.
+// Updates host context. None of the posts in this series read the notification.
 dark.addEventListener("change", publishContext);
 displaySelect.addEventListener("change", publishContext);
 localeSelect.addEventListener("change", publishContext);
@@ -59,7 +62,7 @@ function showError(err: unknown) {
 
 // The spec type lists every variable. A host may send any subset.
 // Colors use light-dark(), so a theme change does not send them again.
-// The view's own fallbacks are neutral gray; these are warm, so you can see which set is on screen.
+// The posts in this series do not apply these variables.
 const HOST_STYLE_VARIABLES = {
   "--color-background-primary": "light-dark(#f4efe4, #1c1915)",
   "--color-background-secondary": "light-dark(#fffdf8, #2a241c)",
@@ -84,9 +87,16 @@ function displayMode(): McpUiDisplayMode {
 function containerDimensions(): McpUiHostContext["containerDimensions"] {
   // full is flexible on both axes. narrow is fixed. short fixes the height only.
   // The numbers stay stable so a theme toggle does not also look like a resize.
+  // Full is not capped at the iframe's starting 420px: onsizechange sets that
+  // height from the view. maxHeight is only the context hint.
   if (containerSelect.value === "narrow") return { width: 340, height: 420 };
   if (containerSelect.value === "short") return { maxWidth: 720, height: 240 };
-  return { maxWidth: 720, maxHeight: 420 };
+  return { maxWidth: 720, maxHeight: 6000 };
+}
+
+function applyViewHeight() {
+  if (containerSelect.value !== "full" || viewHeight == null) return;
+  iframe.style.height = `${viewHeight}px`;
 }
 
 function applyContainerFrame() {
@@ -102,6 +112,7 @@ function applyContainerFrame() {
   }
   iframe.style.width = "";
   iframe.style.height = "";
+  applyViewHeight();
 }
 
 function hostContext(): McpUiHostContext {
@@ -190,6 +201,8 @@ async function callSelected() {
   });
 
   await bridge?.close().catch(() => {});
+  viewHeight = undefined;
+  applyContainerFrame();
   if (logEl) logEl.textContent = "";
   methodsById.clear();
   iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
@@ -221,6 +234,15 @@ async function callSelected() {
       return {};
     };
   }
+  // The view's App reports content size (autoResize, the SDK default).
+  // AppBridge turns ui/notifications/size-changed into this callback.
+  // Width stays with the host page. Height follows the view, unless Container
+  // is narrow or short, which pin the iframe on purpose.
+  bridge.onsizechange = ({ height }) => {
+    if (typeof height !== "number" || !Number.isFinite(height) || height <= 0) return;
+    viewHeight = Math.ceil(height);
+    applyViewHeight();
+  };
   bridge.onmessage = async (params) => (console.log("[host] ui/message", params), {});
   const initialized = new Promise<void>((resolve) => {
     bridge!.oninitialized = () => resolve();
