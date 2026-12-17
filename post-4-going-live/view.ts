@@ -9,13 +9,15 @@
  * calendar day from WordPress, written in English.
  */
 import { App } from "@modelcontextprotocol/ext-apps";
-import { isSiteHttpsUrl } from "./site";
+import { isAllowedImageUrl, isSiteHttpsUrl } from "./site";
 
+type Image = { url: string; alt: string };
 type Post = {
   title: string;
   excerpt: string;
   date: string;
   link: string;
+  featuredImage: Image | null;
 };
 type Data = { posts: Post[]; cached: boolean; error?: string };
 
@@ -118,6 +120,8 @@ class RecentPosts extends HTMLElement {
           cursor: pointer;
         }
         button:disabled { cursor: default; }
+        /* Hidden for cleaner cards. Removing this rule shows them; the CSP already allows the hosts. */
+        img { display: none; }
         time, .excerpt { display: block; margin: 0.25rem 0 0; color: #52525b; }
         .excerpt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .note { margin: 0.7rem 0 0; min-height: 1.2em; color: #52525b; }
@@ -144,6 +148,13 @@ class RecentPosts extends HTMLElement {
 
 function renderPost(post: Post, canOpen: boolean): HTMLLIElement {
   const item = document.createElement("li");
+  const image = post.featuredImage;
+  if (image && isAllowedImageUrl(image.url)) {
+    const img = document.createElement("img");
+    img.src = image.url;
+    img.alt = image.alt || "";
+    item.append(img);
+  }
   const heading = document.createElement("h2");
   const button = document.createElement("button");
   button.type = "button";

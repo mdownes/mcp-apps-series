@@ -12,7 +12,12 @@ const story = {
   link: "https://advancedfrontends.com/storybook-web-components/",
   title: { rendered: "Storybook" },
   excerpt: { rendered: "<p>Components.</p>" },
-  jetpack_featured_media_url: "https://i0.wp.com/advancedfrontends.com/wp-content/uploads/og.png",
+  _embedded: {
+    "wp:featuredmedia": [{
+      source_url: "https://advancedfrontends.com/wp-content/uploads/og.png",
+      alt_text: "",
+    }],
+  },
 };
 
 test("health, CORS, the tool, and the resource meta", async () => {
@@ -61,21 +66,19 @@ test("health, CORS, the tool, and the resource meta", async () => {
     const content = read.contents[0] as {
       mimeType?: string;
       text?: string;
-      _meta?: { ui?: { domain?: string; csp?: unknown } };
+      _meta?: { ui?: { domain?: string; csp?: { connectDomains?: string[]; resourceDomains?: string[] } } };
     };
     assert.equal(content.mimeType, RESOURCE_MIME_TYPE);
     assert.equal(content.mimeType, "text/html;profile=mcp-app");
     assert.match(content.text ?? "", /<recent-posts/);
     assert.equal(content._meta?.ui?.domain, "c3d80a4ed901ee05b21755a88273b4a4.claudemcpcontent.com");
-    assert.equal(content._meta?.ui?.csp, undefined);
+    assert.ok(content._meta?.ui?.csp?.connectDomains?.includes("https://advancedfrontends.com"));
+    assert.ok(content._meta?.ui?.csp?.resourceDomains?.includes("https://*.wp.com"));
 
     const result = await client.callTool({ name: "recent_posts", arguments: { limit: 1 } });
-    const data = result.structuredContent as { posts: Array<Record<string, unknown>> };
+    const data = result.structuredContent as { posts: Array<{ title: string; featuredImage: { url: string } | null }> };
     assert.equal(data.posts[0]?.title, "Storybook");
-    assert.equal(data.posts[0]?.excerpt, "Components.");
-    assert.equal(data.posts[0]?.date, story.date);
-    assert.equal(data.posts[0]?.link, story.link);
-    assert.equal("featuredImage" in (data.posts[0] ?? {}), false);
+    assert.equal(data.posts[0]?.featuredImage?.url, "https://advancedfrontends.com/wp-content/uploads/og.png");
     await client.close();
   } finally {
     if (previous === undefined) delete process.env.PUBLIC_URL;

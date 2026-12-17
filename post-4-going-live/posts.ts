@@ -1,10 +1,15 @@
 /**
  * Recent posts from the public WordPress REST API.
  *
- * The view renders title, excerpt, date, and link. It does not render
- * images, so this request does not ask for featured media.
+ * `_embed=wp:featuredmedia` is what puts the image on the post. With `_fields`,
+ * WordPress omits `_embedded` unless `_links` is in the field list too
+ * (embeds are filled in from `_links`). That was checked against
+ * https://advancedfrontends.com/wp-json/wp/v2/posts on 30 Nov 2026.
+ *
+ * `source_url` is on the site origin. `jetpack_featured_media_url` is the
+ * Photon copy on i0.wp.com, used only when the embed has no source URL.
  */
-import { isSiteHttpsUrl, POSTS_URL } from "./site";
+import { isAllowedImageUrl, isSiteHttpsUrl, POSTS_URL } from "./site";
 
 export const DEFAULT_LIMIT = 5;
 export const MAX_LIMIT = 10;
@@ -12,11 +17,14 @@ export const CACHE_TTL_MS = 60_000;
 
 const USER_AGENT = "mcp-apps-series/post-4 (https://advancedfrontends.com)";
 
+export type FeaturedImage = { url: string; alt: string };
+
 export type Post = {
   title: string;
   excerpt: string;
   date: string;
   link: string;
+  featuredImage: FeaturedImage | null;
 };
 
 export type PostsPayload = {
@@ -77,12 +85,29 @@ export function plainText(value: string): string {
   return decodeEntities(value.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 }
 
+type WpMedia = { source_url?: unknown; alt_text?: unknown };
 type WpPost = {
   title?: { rendered?: unknown };
   excerpt?: { rendered?: unknown };
   date?: unknown;
   link?: unknown;
+  jetpack_featured_media_url?: unknown;
+  _embedded?: { "wp:featuredmedia"?: unknown };
 };
+
+function imageFrom(post: WpPost): FeaturedImage | null {
+  const media = post._embedded?.["wp:featuredmedia"];
+  const first = Array.isArray(media) ? media[0] : undefined;
+  const embedded = first && typeof first === "object" ? first as WpMedia : undefined;
+  const fromEmbed = typeof embedded?.source_url === "string" ? embedded.source_url : undefined;
+  const fromJetpack = typeof post.jetpack_featured_media_url === "string" && post.jetpack_featured_media_url
+    ? post.jetpack_featured_media_url
+    : undefined;
+  const url = fromEmbed ?? fromJetpack;
+  if (!url || !isAllowedImageUrl(url)) return null;
+  const alt = typeof embedded?.alt_text === "string" ? plainText(embedded.alt_text) : "";
+  return { url, alt };
+}
 
 export function mapPosts(body: unknown): Post[] {
   if (!Array.isArray(body)) {
@@ -97,7 +122,7 @@ export function mapPosts(body: unknown): Post[] {
     if (!title || !isSiteHttpsUrl(link)) continue;
     const date = typeof post.date === "string" ? post.date : "";
     const excerpt = plainText(typeof post.excerpt?.rendered === "string" ? post.excerpt.rendered : "");
-    posts.push({ title, excerpt, date, link });
+    posts.push({ title, excerpt, date, link, featuredImage: imageFrom(post) });
   }
   return posts;
 }
@@ -105,7 +130,9 @@ export function mapPosts(body: unknown): Post[] {
 function postsRequestUrl(limit: number): string {
   const url = new URL(POSTS_URL);
   url.searchParams.set("per_page", String(limit));
-  url.searchParams.set("_fields", "date,link,title,excerpt");
+  url.searchParams.set("_embed", "wp:featuredmedia");
+  // `_links` has to stay. Without it, `_fields` drops `_embedded`.
+  url.searchParams.set("_fields", "date,link,title,excerpt,jetpack_featured_media_url,_links,_embedded");
   return url.href;
 }
 

@@ -2,7 +2,7 @@
 
 This server lists recent posts from [advancedfrontends.com](https://advancedfrontends.com) and renders them in an MCP App. `openLink` opens a post. The same server is what you deploy.
 
-Each card is a title, a date, and a short excerpt. The view does not follow the host theme, and it does not load images.
+Each card shows a title, a date, and a short excerpt. The featured image is still fetched and rendered, then hidden with `display: none`. The view does not follow the host theme.
 
 ## Run it locally
 
@@ -27,7 +27,7 @@ npm run start:server
 
 ## Things to try
 
-1. **Read the posts.** Each card is a title, a date, and a short excerpt. There is no featured image. The date is the calendar day from WordPress, written in English. It does not follow the host's locale control.
+1. **Read the posts.** Each card shows a title, a date, and a short excerpt. The featured image is in the card and hidden. Delete the `img { display: none; }` rule in `view.ts` and the pictures come back. The CSP already allows those hosts. The date is the calendar day from WordPress, written in English. It does not follow the host's locale control.
 2. **Open a post.** Press a title. The host opens that URL in a new tab. Reload with `?openLinks=0` and the titles go inert. The check is `getHostCapabilities()` after `connect()`, same as post 2.
 
 The WordPress request is cached in memory for 60 seconds. Call the tool twice inside that window and the second result has `cached: true`. A failed refresh serves that saved list and sets `error`. With no saved list, the tool result is an error and the view shows the message instead of cards.
@@ -39,10 +39,10 @@ The host's theme, locale, and container controls are still on the page. This vie
 | File | Role |
 |---|---|
 | `server.ts` | The **MCP server**. One tool, `recent_posts`, and one `ui://` resource. Streamable HTTP on `/mcp`, `GET /health`, CORS for browser clients. |
-| `posts.ts` | Fetches `/wp-json/wp/v2/posts`, maps title, excerpt, date, and link, and keeps a one-minute cache. |
-| `site.ts` | The WordPress origin. Link checks use it. |
-| `ui-meta.ts` | Claude's `_meta.ui.domain` when a public URL is set. No CSP block: the view loads nothing external. |
-| `view.ts` | The **view**. Renders the posts and calls `openLink`. |
+| `posts.ts` | Fetches `/wp-json/wp/v2/posts`, maps title, excerpt, date, link, and featured image, and keeps a one-minute cache. |
+| `site.ts` | The WordPress origins and the image hosts. The view and the CSP list both use it. |
+| `ui-meta.ts` | `_meta.ui.csp` for the image hosts, and Claude's `_meta.ui.domain` when a public URL is set. |
+| `view.ts` | The **view**. Renders the posts, hides the card image, and calls `openLink`. |
 | `view.html` | The page shell. Vite inlines it into `dist/view.html`. |
 | `render.yaml` | Not in this folder. The Blueprint at the repo root points `rootDir` here. |
 
@@ -50,11 +50,30 @@ The host that draws the view lives in [`../host`](../host).
 
 ## CSP
 
-The view does not fetch, and it does not load an image, font, script, or stylesheet from another origin. `_meta.ui` therefore has no `csp` field. Empty `connectDomains` or `resourceDomains` lists are not sent.
+The card image is hidden, but the `<img>` is still in the document, so the sandbox will not load it unless the resource allows that origin. The fields live on the **content item** returned by `resources/read`, next to the HTML. They are not arguments to `registerAppResource`.
 
-The server fetches WordPress. That request is not made by the view, so the view's CSP does not apply to it. The fields, when a view needs them, live on the **content item** returned by `resources/read`, next to the HTML. They are not arguments to `registerAppResource`. Post 3 is the post that sets them.
+```ts
+_meta: {
+  ui: {
+    csp: {
+      connectDomains: ["https://advancedfrontends.com", "https://www.advancedfrontends.com"],
+      resourceDomains: ["https://advancedfrontends.com", "https://www.advancedfrontends.com", "https://*.wp.com"],
+    },
+  },
+}
+```
 
-`_fields` on the REST query is `date,link,title,excerpt`. The request does not embed featured media.
+From the [MCP Apps spec (2026-01-26)](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx) and the [ext-apps CSP doc](https://github.com/modelcontextprotocol/ext-apps/blob/main/docs/csp-cors.md):
+
+- `connectDomains` maps to CSP `connect-src` (fetch, XHR, WebSocket).
+- `resourceDomains` maps to `img-src`, `script-src`, `style-src`, `font-src`, and `media-src`.
+- A wildcard subdomain is allowed on `resourceDomains`, written `https://*.wp.com`.
+
+The server fetches WordPress. That request is not subject to the view's CSP. The view's `<img>` is. Embedded `source_url` values are on `https://advancedfrontends.com`. Jetpack's `jetpack_featured_media_url` is on `i0.wp.com`, so the image list includes `https://*.wp.com`. `connectDomains` lists the WordPress origin because that is the API a view would call, and because the public REST API reflects `Origin` (a request with `Origin: https://example.claudemcpcontent.com` came back with that same `Access-Control-Allow-Origin`).
+
+`_fields` drops `_embedded` unless `_links` is in the field list as well. The embed is how the featured image is attached. See `posts.ts`.
+
+`img { display: none; }` in `view.ts` hides the picture. Removing that rule shows it. The allowlist is already in place.
 
 ## `ui.domain`
 
@@ -156,14 +175,14 @@ This was not run in VS Code. It is also unverified whether VS Code ignores a Cla
 
 1. `view.ts` — the posts and `openLink`
 2. `posts.ts` — the REST query, the cache, and the error path
-3. `ui-meta.ts` — `ui.domain`, and why there is no CSP block
+3. `ui-meta.ts` — CSP for the image hosts, and `ui.domain`
 4. `server.ts` — `/mcp`, `/health`, and CORS
 5. `../render.yaml` — the Blueprint. Render runs `npm run start:server`
 
 ## Worth knowing
 
 - The tool result's `content` text is for the model (titles, dates, links). `structuredContent` is for the view. Excerpts are plain text. The view does not insert WordPress HTML.
-- Titles are checked again in the view. `openLink` only runs for `https://advancedfrontends.com` or `https://www.advancedfrontends.com`.
+- Titles and image URLs are checked again in the view. `openLink` only runs for `https://advancedfrontends.com` or `https://www.advancedfrontends.com`. An image has to be on those hosts or on `*.wp.com`.
 - `createMcpExpressApp({ host: "0.0.0.0" })` does not choose the bind address. It disables the SDK's localhost-only Host check, so Render's public `Host` header is accepted. The process then listens on `0.0.0.0` and `PORT`.
 - The transport is stateless (`sessionIdGenerator: undefined`), same as the earlier posts. No session affinity.
 - CORS reflects the request `Origin` and the requested headers, and exposes `Mcp-Session-Id`. Claude's connector does not need it. The test host does: the page is `http://localhost:8080` and the server is `http://localhost:3001`.

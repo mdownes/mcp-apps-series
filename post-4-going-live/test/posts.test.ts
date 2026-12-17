@@ -23,48 +23,65 @@ const story = {
   link: "https://advancedfrontends.com/storybook-web-components/",
   title: { rendered: "Building Web Components Story-First with Storybook" },
   excerpt: { rendered: "<p>A short excerpt.</p>\n" },
+  jetpack_featured_media_url: "",
+  _embedded: {
+    "wp:featuredmedia": [{
+      source_url: "https://advancedfrontends.com/wp-content/uploads/2026/11/og-1200x630-1.png",
+      alt_text: "Open graph",
+    }],
+  },
 };
 
-test("mapPosts keeps title, excerpt, date, and link, and ignores featured media", () => {
+test("mapPosts keeps title, excerpt, date, link, and a same-origin featured image", () => {
   const [post] = mapPosts([
-    {
-      ...story,
-      jetpack_featured_media_url: "https://i0.wp.com/advancedfrontends.com/wp-content/uploads/a.png",
-      _embedded: {
-        "wp:featuredmedia": [{
-          source_url: "https://advancedfrontends.com/wp-content/uploads/2026/11/og-1200x630-1.png",
-          alt_text: "Open graph",
-        }],
-      },
-    },
+    story,
     {
       date: "2026-11-24T09:30:03",
       link: "https://advancedfrontends.com/mcp-apps-inside-the-host/",
       title: { rendered: "Inside the Host" },
       excerpt: { rendered: "<p>No image.</p>" },
+      _embedded: { "wp:featuredmedia": [{ code: "rest_post_invalid_id" }] },
     },
   ]);
   assert.equal(post?.title, "Building Web Components Story-First with Storybook");
   assert.equal(post?.excerpt, "A short excerpt.");
   assert.equal(post?.date, "2026-11-03T12:00:00");
   assert.equal(post?.link, "https://advancedfrontends.com/storybook-web-components/");
-  assert.deepEqual(Object.keys(post ?? {}).sort(), ["date", "excerpt", "link", "title"]);
+  assert.deepEqual(post?.featuredImage, {
+    url: "https://advancedfrontends.com/wp-content/uploads/2026/11/og-1200x630-1.png",
+    alt: "Open graph",
+  });
   const posts = mapPosts([story, {
     date: "2026-11-24T09:30:03",
     link: "https://advancedfrontends.com/mcp-apps-inside-the-host/",
     title: { rendered: "Inside the Host" },
-    excerpt: { rendered: "<p>Second.</p>" },
+    excerpt: { rendered: "<p>No image.</p>" },
   }]);
-  assert.equal(posts[1]?.title, "Inside the Host");
-  assert.equal(posts[1]?.excerpt, "Second.");
+  assert.equal(posts[1]?.featuredImage, null);
 });
 
-test("mapPosts drops unsafe links", () => {
+test("mapPosts drops unsafe links and off-site images, and falls back to Photon", () => {
   const posts = mapPosts([
-    { ...story, link: "https://evil.example/phish" },
-    { ...story, link: "javascript:alert(1)" },
+    {
+      ...story,
+      link: "https://evil.example/phish",
+      _embedded: { "wp:featuredmedia": [{ source_url: "https://evil.example/x.png", alt_text: "" }] },
+      jetpack_featured_media_url: "https://i0.wp.com/advancedfrontends.com/wp-content/uploads/a.png",
+    },
+    {
+      ...story,
+      link: "javascript:alert(1)",
+    },
   ]);
   assert.equal(posts.length, 0);
+
+  const [kept] = mapPosts([{
+    ...story,
+    _embedded: { "wp:featuredmedia": [{ code: "rest_forbidden" }] },
+    jetpack_featured_media_url: "https://i0.wp.com/advancedfrontends.com/wp-content/uploads/a.png?fit=1200%2C630&ssl=1",
+  }]);
+  assert.equal(kept?.featuredImage?.url, "https://i0.wp.com/advancedfrontends.com/wp-content/uploads/a.png?fit=1200%2C630&ssl=1");
+  assert.equal(kept?.featuredImage?.alt, "");
 });
 
 test("mapPosts rejects a non-list", () => {
@@ -105,23 +122,6 @@ test("getRecentPosts caches, and serves the stale list when a refresh fails", as
   assert.match(empty.error ?? "", /503/);
 });
 
-test("the WordPress request does not ask for featured media", async () => {
-  clearPostsCache();
-  let requested = "";
-  const fetcher: typeof fetch = async (input) => {
-    requested = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    return new Response(JSON.stringify([story]), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
-  };
-  await getRecentPosts(2, { fetch: fetcher, now: () => 1 });
-  const url = new URL(requested);
-  assert.equal(url.searchParams.get("_embed"), null);
-  assert.equal(url.searchParams.get("_fields"), "date,link,title,excerpt");
-  assert.equal(url.searchParams.get("per_page"), "2");
-});
-
 test("getRecentPosts reads the live WordPress API", async () => {
   clearPostsCache();
   const { posts, error } = await getRecentPosts(5);
@@ -132,7 +132,9 @@ test("getRecentPosts reads the live WordPress API", async () => {
     assert.ok(post.link.startsWith("https://advancedfrontends.com/"));
     assert.equal(typeof post.excerpt, "string");
     assert.equal(typeof post.date, "string");
-    assert.deepEqual(Object.keys(post).sort(), ["date", "excerpt", "link", "title"]);
+    if (post.featuredImage) {
+      assert.match(post.featuredImage.url, /^https:\/\/(advancedfrontends\.com|www\.advancedfrontends\.com|[^/]+\.wp\.com)\//);
+    }
   }
 });
 
