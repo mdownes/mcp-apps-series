@@ -12,7 +12,6 @@ This is a slimmed-down version of the official [`examples/basic-host`](https://g
 - Reads the tool's `ui://` resource and renders that HTML in a sandboxed iframe. `serve.ts` builds the Content-Security-Policy header from the resource's `_meta.ui.csp`.
 - Grants `serverTools` and `openLinks` so a view can call a tool and open a link. Turn one off with `?serverTools=0` or `?openLinks=0`. The check is in `host.ts`.
 - With `?log=1`, lists AppBridge `postMessage` traffic under the view. Without that flag the panel stays hidden, so posts 1 and 2 look the same. Post 3 uses the flag.
-- Sends host context: theme, display mode, locale, time zone, platform, container size, and a few CSS variables. **dark theme**, and the Display, Locale, and Container selects, call `setHostContext`. None of the posts read that notification. `?theme=dark` checks the box before the first call.
-- Sets the view iframe height from `ui/notifications/size-changed` when Container is **full**, so a view taller than the starting frame is not clipped. **Narrow** and **short** keep a fixed height.
+- Sends a small host context: inline display, and a flexible container size (`maxWidth` 720, `maxHeight` 6000). The iframe height follows `ui/notifications/size-changed`, so a view taller than the starting frame is not clipped.
 
 To run the host on its own after a post has installed it: `npm run build && npm start` in this folder. The terminal prints the URL to open.

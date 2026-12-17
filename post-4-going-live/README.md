@@ -2,7 +2,7 @@
 
 This server lists recent posts from [advancedfrontends.com](https://advancedfrontends.com) and renders them in an MCP App. `openLink` opens a post. The same server is what you deploy.
 
-Each card shows a title, a date, and a short excerpt. The featured image is still fetched and rendered, then hidden with `display: none`. The view does not follow the host theme.
+Each card shows a title, a date, and a short excerpt. The featured image is still fetched and rendered, then hidden with `display: none`.
 
 ## Run it locally
 
@@ -27,12 +27,12 @@ npm run start:server
 
 ## Things to try
 
-1. **Read the posts.** Each card shows a title, a date, and a short excerpt. The featured image is in the card and hidden. Delete the `img { display: none; }` rule in `view.ts` and the pictures come back. The CSP already allows those hosts. The date is the calendar day from WordPress, written in English. It does not follow the host's locale control.
+1. **Read the posts.** Each card shows a title, a date, and a short excerpt. The featured image is in the card and hidden. Delete the `img { display: none; }` rule in `view.ts` and the pictures come back. The CSP already allows those hosts. The date is the calendar day from WordPress, written in English.
 2. **Open a post.** Press a title. The host opens that URL in a new tab. Reload with `?openLinks=0` and the titles go inert. The check is `getHostCapabilities()` after `connect()`, same as post 2.
 
 The WordPress request is cached in memory for 60 seconds. Call the tool twice inside that window and the second result has `cached: true`. A failed refresh serves that saved list and sets `error`. With no saved list, the tool result is an error and the view shows the message instead of cards.
 
-The host's theme, locale, and container controls are still on the page. This view does not read them. **Full** lets the iframe grow with the posts. **Narrow** and **short** keep a fixed height.
+The test host sets the iframe height from the view, so the posts are not clipped.
 
 ## What each file does
 
