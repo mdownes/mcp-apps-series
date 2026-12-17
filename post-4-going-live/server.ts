@@ -72,7 +72,7 @@ export function createServer() {
     "recent_posts",
     {
       title: "Recent posts",
-      description: "Lists recent posts from advancedfrontends.com: title, excerpt, date, link, and featured image. The view renders them.",
+      description: "Lists recent posts from advancedfrontends.com: title, excerpt, date, link, and featured image. The view shows the text and hides the image.",
       inputSchema: z.object({
         limit: z.number().int().min(1).max(10).optional()
           .describe("How many recent posts to return, from 1 to 10. Defaults to 5."),
